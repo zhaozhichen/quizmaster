@@ -7,7 +7,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: Dockerfile.test
+      dockerfile: Dockerfile.run
     tty: true
     volumes:
       # Run the test on the current directory
