@@ -32,6 +32,12 @@ trait ScalaJsApi {
   def executeCountQuery(dbQuery: PicklableDbQuery): Int
 
   def doTeamOrQuizStateUpdate(teamOrQuizStateUpdate: TeamOrQuizStateUpdate): Unit
+
+  /** Returns a list of available quiz configuration names. */
+  def listAvailableQuizzes(): Seq[String]
+
+  /** Switches to a different quiz configuration. */
+  def switchQuiz(quizName: String): Unit
 }
 
 object ScalaJsApi {
@@ -117,5 +123,14 @@ object ScalaJsApi {
 
     /** If the given points are non-zero, the correctness is also updated based on the sign of the given points. */
     case class SetSubmissionPoints(submissionId: Long, points: FixedPointNumber) extends TeamOrQuizStateUpdate
+
+    /** Start a new game by resetting the quiz state to the initial state. */
+    case class StartNewGame() extends TeamOrQuizStateUpdate
+
+    /** End the current game by setting the quiz state to the end state. */
+    case class EndGame() extends TeamOrQuizStateUpdate
+
+    /** Switch to a different quiz configuration. */
+    case class SwitchQuiz(quizName: String) extends TeamOrQuizStateUpdate
   }
 }

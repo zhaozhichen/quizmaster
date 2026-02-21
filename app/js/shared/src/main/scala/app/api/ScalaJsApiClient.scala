@@ -29,6 +29,8 @@ trait ScalaJsApiClient {
   def executeDataQuery[E <: Entity](dbQuery: DbQuery[E]): Future[Seq[E]]
   def executeCountQuery(dbQuery: DbQuery[_ <: Entity]): Future[Int]
   def doTeamOrQuizStateUpdate(teamOrQuizStateUpdate: TeamOrQuizStateUpdate): Future[Unit]
+  def listAvailableQuizzes(): Future[Seq[String]]
+  def switchQuiz(quizName: String): Future[Unit]
 }
 
 object ScalaJsApiClient {
@@ -64,6 +66,14 @@ object ScalaJsApiClient {
       HttpPostAutowireClient[ScalaJsApi]
         .doTeamOrQuizStateUpdate(teamOrQuizStateUpdate)
         .call()
+    }
+
+    override def listAvailableQuizzes() = {
+      HttpGetAutowireClient[ScalaJsApi].listAvailableQuizzes().call()
+    }
+
+    override def switchQuiz(quizName: String) = {
+      HttpPostAutowireClient[ScalaJsApi].switchQuiz(quizName).call()
     }
 
     private def decryptXor(byteBuffer: ByteBuffer): ByteBuffer = {

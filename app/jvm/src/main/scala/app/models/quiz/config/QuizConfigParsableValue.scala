@@ -54,6 +54,10 @@ class QuizConfigParsableValue @Inject() (implicit
       map.optional("defaults", QuizConfigDefaultsValue.parse(new java.util.HashMap()).maybeValue.get)
     val languageCode = map.optional("language", "en")
 
+    // Get masterSecret from environment variable PASSWORD if available, otherwise from YAML config
+    val masterSecretFromEnv = Option(System.getenv("PASSWORD"))
+    val masterSecret = masterSecretFromEnv.getOrElse(map.optional("masterSecret", "*"))
+
     replaceMagicDefaultsByConfiguredDefaults(
       quizConfigDefaults,
       QuizConfig(
@@ -61,7 +65,7 @@ class QuizConfigParsableValue @Inject() (implicit
         image = map.optional("image"),
         author = map.optional("author"),
         instructionsOnFirstSlide = map.optional("instructionsOnFirstSlide"),
-        masterSecret = map.optional("masterSecret", "*"),
+        masterSecret = masterSecret,
         rounds = {
           val rounds = map.required[Seq[Round]]("rounds")
           if (map.optional("zipRoundsWithGenericRoundNames", false))

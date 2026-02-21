@@ -55,12 +55,14 @@ import scala.math.Ordering
 import scala.util.Random
 
 @Singleton
-final class ScalaJsApiServerFactory @Inject() (implicit
+final class ScalaJsApiServerFactory @Inject() (
+    defaultQuizConfig: QuizConfig,
+    quizConfigManager: app.models.quiz.config.QuizConfigManager,
+    playConfiguration: play.api.Configuration,
+)(implicit
     clock: Clock,
     entityAccess: JvmEntityAccess,
     i18n: PlayI18n,
-    quizConfig: QuizConfig,
-    playConfiguration: play.api.Configuration,
 ) {
 
   private val singleThreadedExecutor =
@@ -68,12 +70,42 @@ final class ScalaJsApiServerFactory @Inject() (implicit
 
   def create()(implicit user: User): ScalaJsApi = new ScalaJsApi() {
 
-    override def getInitialData() =
+    override def getInitialData() = {
+      val currentQuizState = fetchQuizState()
+      val currentQuizConfig = getCurrentQuizConfig(currentQuizState)
       GetInitialDataResponse(
         i18nMessages = i18n.allI18nMessages,
         nextUpdateToken = toUpdateToken(clock.nowInstant),
-        quizConfig = quizConfig,
+        quizConfig = currentQuizConfig,
       )
+    }
+
+    override def listAvailableQuizzes(): Seq[String] = {
+      quizConfigManager.listAvailableQuizzes()
+    }
+
+    override def switchQuiz(quizName: String): Unit = {
+      executeInSingleThreadAndWait {
+        val currentQuizState = fetchQuizState()
+        val newQuizConfig = quizConfigManager.getQuizConfig(quizName).getOrElse {
+          throw new RuntimeException(s"Quiz config not found: $quizName")
+        }
+        
+        // Reset quiz state and switch to new quiz
+        val newQuizState = QuizState.nullInstance.copy(currentQuizName = quizName)
+        entityAccess.persistEntityModifications(
+          EntityModification.createUpdateAllFields(newQuizState)
+        )
+        
+        // Clear all teams and submissions when switching quiz
+        val allTeams = fetchAllTeams()
+        val allSubmissions = entityAccess.newQuerySync[SubmissionEntity]().data()
+        entityAccess.persistEntityModifications(
+          allTeams.map(EntityModification.createRemove[Team]) ++
+          allSubmissions.map(EntityModification.createRemove[SubmissionEntity])
+        )
+      }
+    }
 
     override def getAllEntities(types: Seq[EntityType.any]) = {
       // All modifications are idempotent so we can use the time when we started getting the entities as next update token.
@@ -347,12 +379,50 @@ final class ScalaJsApiServerFactory @Inject() (implicit
 
               oldSubmission.copy(isCorrectAnswer = isCorrectAnswer, points = points)
             }
+
+          case StartNewGame() =>
+            val currentQuizState = fetchQuizState()
+            StateUpsertHelper.doQuizStateUpsert(_ => QuizState.nullInstance.copy(currentQuizName = currentQuizState.currentQuizName))
+
+          case EndGame() =>
+            StateUpsertHelper.doQuizStateUpsert { quizState =>
+              val currentQuizConfig = getCurrentQuizConfig(quizState)
+              quizState.copy(
+                roundIndex = currentQuizConfig.rounds.size,
+                questionIndex = -1,
+                questionProgressIndex = 0,
+                timerState = TimerState.nullInstance,
+                submissions = Seq(),
+                imageIsEnlarged = false,
+              )
+            }
+
+          case SwitchQuiz(quizName: String) =>
+            val currentQuizState = fetchQuizState()
+            val newQuizConfig = quizConfigManager.getQuizConfig(quizName).getOrElse {
+              throw new RuntimeException(s"Quiz config not found: $quizName")
+            }
+            
+            // Reset quiz state and switch to new quiz
+            val newQuizState = QuizState.nullInstance.copy(currentQuizName = quizName)
+            entityAccess.persistEntityModifications(
+              EntityModification.createUpdateAllFields(newQuizState)
+            )
+            
+            // Clear all teams and submissions when switching quiz
+            val allTeams = fetchAllTeams()
+            val allSubmissions = entityAccess.newQuerySync[SubmissionEntity]().data()
+            entityAccess.persistEntityModifications(
+              allTeams.map(EntityModification.createRemove[Team]) ++
+              allSubmissions.map(EntityModification.createRemove[SubmissionEntity])
+            )
         }
       }
     }
 
     private def addSubmission(teamId: Long, submissionValue: Submission.SubmissionValue): Unit = {
-      implicit val quizState = fetchQuizState()
+      val quizState = fetchQuizState()
+      val currentQuizConfig = getCurrentQuizConfig(quizState)
       val allTeams = fetchAllTeams()
       val team = allTeams.find(_.id == teamId).get
 
@@ -374,9 +444,17 @@ final class ScalaJsApiServerFactory @Inject() (implicit
       if (isDuplicate) {
         // Do nothing
       } else {
-        require(quizState.canSubmitResponse(team), "Responses are closed")
+        {
+          val currentConfig: QuizConfig = currentQuizConfig
+          // Use explicitly to avoid conflict with class-level implicit
+          require(quizState.canSubmitResponse(team)(currentConfig, clock), "Responses are closed")
+        }
 
-        val question = quizState.maybeQuestion.get
+        val question = {
+          val currentConfig: QuizConfig = currentQuizConfig
+          // Use explicitly to avoid conflict with class-level implicit
+          quizState.maybeQuestion(currentConfig).get
+        }
         val isCorrectAnswer = question.isCorrectAnswer(submissionValue)
         val shouldPauseTimerBecauseAllTeamsHaveSubmission = {
           // def teamHasSubmission(thisTeam: Team): Boolean =
@@ -392,34 +470,38 @@ final class ScalaJsApiServerFactory @Inject() (implicit
           false
         }
 
-        if (question.isMultipleChoice) {
-          addVerifiedSubmission(
-            Submission.createUnscoredFromCurrentState(
-              id = EntityModification.generateRandomId(),
-              teamId = team.id,
-              value = submissionValue,
-              isCorrectAnswer = isCorrectAnswer,
-            ),
-            resetTimer = question.isInstanceOf[Question.DoubleQ],
-            pauseTimer =
-              if (question.onlyFirstGainsPoints) isCorrectAnswer == Some(true)
-              else shouldPauseTimerBecauseAllTeamsHaveSubmission,
-            allowMoreThanOneSubmissionPerTeam = false,
-            removeEarlierDifferentSubmissionBySameTeam = !question.onlyFirstGainsPoints,
-          )
-        } else { // Not multiple choice
-          addVerifiedSubmission(
-            Submission.createUnscoredFromCurrentState(
-              id = EntityModification.generateRandomId(),
-              teamId = team.id,
-              value = submissionValue,
-              isCorrectAnswer = isCorrectAnswer,
-            ),
-            pauseTimer =
-              if (question.onlyFirstGainsPoints) true else shouldPauseTimerBecauseAllTeamsHaveSubmission,
-            allowMoreThanOneSubmissionPerTeam = question.onlyFirstGainsPoints,
-            removeEarlierDifferentSubmissionBySameTeam = !question.onlyFirstGainsPoints,
-          )
+        {
+          val currentConfig: QuizConfig = currentQuizConfig
+          implicit val currentState: QuizState = quizState
+          if (question.isMultipleChoice) {
+            addVerifiedSubmission(
+              Submission.createUnscoredFromCurrentState(
+                id = EntityModification.generateRandomId(),
+                teamId = team.id,
+                value = submissionValue,
+                isCorrectAnswer = isCorrectAnswer,
+              )(currentState, currentConfig),
+              resetTimer = question.isInstanceOf[Question.DoubleQ],
+              pauseTimer =
+                if (question.onlyFirstGainsPoints) isCorrectAnswer == Some(true)
+                else shouldPauseTimerBecauseAllTeamsHaveSubmission,
+              allowMoreThanOneSubmissionPerTeam = false,
+              removeEarlierDifferentSubmissionBySameTeam = !question.onlyFirstGainsPoints,
+            )
+          } else { // Not multiple choice
+            addVerifiedSubmission(
+              Submission.createUnscoredFromCurrentState(
+                id = EntityModification.generateRandomId(),
+                teamId = team.id,
+                value = submissionValue,
+                isCorrectAnswer = isCorrectAnswer,
+              )(currentState, currentConfig),
+              pauseTimer =
+                if (question.onlyFirstGainsPoints) true else shouldPauseTimerBecauseAllTeamsHaveSubmission,
+              allowMoreThanOneSubmissionPerTeam = question.onlyFirstGainsPoints,
+              removeEarlierDifferentSubmissionBySameTeam = !question.onlyFirstGainsPoints,
+            )
+          }
         }
       }
     }
@@ -503,6 +585,14 @@ final class ScalaJsApiServerFactory @Inject() (implicit
       .findOne(ModelFields.QuizState.id === QuizState.onlyPossibleId) getOrElse QuizState.nullInstance
   }
 
+  private def getCurrentQuizConfig(quizState: QuizState): QuizConfig = {
+    if (quizState.currentQuizName.isEmpty) {
+      defaultQuizConfig // Use default config
+    } else {
+      quizConfigManager.getQuizConfig(quizState.currentQuizName).getOrElse(defaultQuizConfig)
+    }
+  }
+
   private def updateScore(teamId: Long, scoreDiff: FixedPointNumber): Unit = {
     if (scoreDiff != 0) {
       val team = fetchAllTeams().find(_.id == teamId).get
@@ -539,7 +629,9 @@ final class ScalaJsApiServerFactory @Inject() (implicit
   }
 
   private def sendUsageStatisticsToDeveloper(implicit executor: ExecutionContext): Future[Unit] = Future {
-    require(quizConfig.usageStatistics.sendAnonymousUsageDataAtEndOfQuiz)
+    val quizState = fetchQuizState()
+    val currentQuizConfig = getCurrentQuizConfig(quizState)
+    require(currentQuizConfig.usageStatistics.sendAnonymousUsageDataAtEndOfQuiz)
 
     val submissions =
       entityAccess
@@ -550,7 +642,7 @@ final class ScalaJsApiServerFactory @Inject() (implicit
 
     val timeSinceFirstSubmission =
       for (firstSubmission <- submissions.headOption) yield clock.nowInstant - firstSubmission.createTime
-    val maxScore: FixedPointNumber = quizConfig.rounds
+    val maxScore: FixedPointNumber = currentQuizConfig.rounds
       .flatMap(_.questions)
       .map(
         // Heuristic because it doesn't take into account extra points for being first.
@@ -569,12 +661,12 @@ final class ScalaJsApiServerFactory @Inject() (implicit
       "version" -> AppVersion.versionString,
       "minutesSinceFirstSubmission" -> timeSinceFirstSubmission.map(_.toMinutes).getOrElse("null"),
       "numberOfPlayers" -> teams.size,
-      "numberOfQuestions" -> quizConfig.rounds.flatMap(_.questions).size,
+      "numberOfQuestions" -> currentQuizConfig.rounds.flatMap(_.questions).size,
       "numberOfSubmissions" -> submissions.size,
       "medianScore" -> s"${medianScorePercentage}_pct",
-      "language" -> quizConfig.languageCode,
-      "author" -> (if (quizConfig.usageStatistics.includeAuthor) quizConfig.author.getOrElse("") else "null"),
-      "quizTitle" -> (if (quizConfig.usageStatistics.includeQuizTitle) quizConfig.title.getOrElse("")
+      "language" -> currentQuizConfig.languageCode,
+      "author" -> (if (currentQuizConfig.usageStatistics.includeAuthor) currentQuizConfig.author.getOrElse("") else "null"),
+      "quizTitle" -> (if (currentQuizConfig.usageStatistics.includeQuizTitle) currentQuizConfig.title.getOrElse("")
                       else "null"),
     )
     val stringifiedParams = queryParameters
@@ -640,18 +732,21 @@ final class ScalaJsApiServerFactory @Inject() (implicit
     }
 
     def goToPreviousStepUpdate(quizState: QuizState): QuizState = {
-      implicit val implicitOldQuizState = quizState
-
+      val currentQuizConfig = getCurrentQuizConfig(quizState)
+      
       quizState.roundIndex match {
         case -1 => quizState // Do nothing
         case _ =>
-          quizState.maybeQuestion match {
+          {
+            implicit val implicitOldQuizState: QuizState = quizState
+            val theQuizConfig: QuizConfig = currentQuizConfig
+            quizState.maybeQuestion(theQuizConfig) match {
             case None if quizState.roundIndex == 0 =>
               QuizState.nullInstance
             case None =>
               // Go to the end of the previous round
-              val newRoundIndex = Math.min(quizState.roundIndex - 1, quizConfig.rounds.size - 1)
-              val newRound = quizConfig.rounds(newRoundIndex)
+              val newRoundIndex = Math.min(quizState.roundIndex - 1, theQuizConfig.rounds.size - 1)
+              val newRound = theQuizConfig.rounds(newRoundIndex)
               recoverSubmissions(
                 quizState.copy(
                   roundIndex = newRoundIndex,
@@ -668,7 +763,7 @@ final class ScalaJsApiServerFactory @Inject() (implicit
               recoverSubmissions(
                 quizState.copy(
                   questionIndex = newQuestionIndex,
-                  questionProgressIndex = maybeGet(quizState.round.questions, newQuestionIndex)
+                  questionProgressIndex = maybeGet(quizState.round(theQuizConfig, i18n).questions, newQuestionIndex)
                     .map(_.maxProgressIndex) getOrElse 0,
                   timerState = TimerState.createStarted(),
                   submissions = Seq(),
@@ -682,14 +777,15 @@ final class ScalaJsApiServerFactory @Inject() (implicit
                 timerState = TimerState.createStarted(),
                 imageIsEnlarged = false,
               )
+            }
           }
       }
     }
 
     def goToNextStepUpdate(quizState: QuizState): QuizState = {
-      implicit val implicitOldQuizState = quizState
-
-      quizState.maybeQuestion match {
+      {
+        implicit val implicitOldQuizState: QuizState = quizState
+        quizState.maybeQuestion match {
         case None =>
           goToNextQuestionUpdate(quizState)
         case Some(question) if quizState.questionProgressIndex < question.maxProgressIndex =>
@@ -706,6 +802,7 @@ final class ScalaJsApiServerFactory @Inject() (implicit
           )
         case Some(question) if quizState.questionProgressIndex == question.maxProgressIndex =>
           goToNextQuestionUpdate(quizState)
+        }
       }
     }
 
@@ -713,13 +810,16 @@ final class ScalaJsApiServerFactory @Inject() (implicit
       quizState.roundIndex match {
         case -1 => quizState // Do nothing
         case _ =>
-          quizState.maybeQuestion match {
-            case None if quizState.roundIndex == 0 =>
-              QuizState.nullInstance
-            case None =>
-              // Go to the start of the last question of the previous round
-              val newRoundIndex = Math.min(quizState.roundIndex - 1, quizConfig.rounds.size - 1)
-              val newRound = quizConfig.rounds(newRoundIndex)
+          {
+            implicit val implicitOldQuizState: QuizState = quizState
+            quizState.maybeQuestion match {
+              case None if quizState.roundIndex == 0 =>
+                QuizState.nullInstance
+              case None =>
+                // Go to the start of the last question of the previous round
+                val currentQuizConfig = getCurrentQuizConfig(quizState)
+                val newRoundIndex = Math.min(quizState.roundIndex - 1, currentQuizConfig.rounds.size - 1)
+                val newRound = currentQuizConfig.rounds(newRoundIndex)
               recoverSubmissions(
                 quizState.copy(
                   roundIndex = newRoundIndex,
@@ -749,6 +849,7 @@ final class ScalaJsApiServerFactory @Inject() (implicit
                 timerState = TimerState.createStarted(),
                 imageIsEnlarged = false,
               )
+            }
           }
       }
     }
@@ -799,7 +900,8 @@ final class ScalaJsApiServerFactory @Inject() (implicit
               QuizState.nullInstance
             case None =>
               // Go to the start of the previous round
-              val newRoundIndex = Math.min(quizState.roundIndex - 1, quizConfig.rounds.size - 1)
+              val theCurrentQuizConfig = getCurrentQuizConfig(quizState)
+              val newRoundIndex = Math.min(quizState.roundIndex - 1, theCurrentQuizConfig.rounds.size - 1)
               quizState.copy(
                 roundIndex = newRoundIndex,
                 questionIndex = -1,
@@ -822,6 +924,7 @@ final class ScalaJsApiServerFactory @Inject() (implicit
     }
 
     def goToNextRoundUpdate(quizState: QuizState): QuizState = {
+      val currentQuizConfig = getCurrentQuizConfig(quizState)
       val newQuizState = quizState.copy(
         roundIndex = quizState.roundIndex + 1,
         questionIndex = -1,
@@ -834,7 +937,7 @@ final class ScalaJsApiServerFactory @Inject() (implicit
       if (
         !quizState.quizHasEnded &&
         newQuizState.quizHasEnded &&
-        quizConfig.usageStatistics.sendAnonymousUsageDataAtEndOfQuiz
+        currentQuizConfig.usageStatistics.sendAnonymousUsageDataAtEndOfQuiz
       ) {
         // Return value is unused because we don't wait for the statistics to be sent
         val unusedFuture = sendUsageStatisticsToDeveloper(ExecutionContext.Implicits.global)

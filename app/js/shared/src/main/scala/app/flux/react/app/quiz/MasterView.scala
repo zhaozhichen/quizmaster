@@ -23,6 +23,9 @@ import hydro.flux.router.RouterContext
 import japgolly.scalajs.react._
 import japgolly.scalajs.react.vdom.html_<^._
 import japgolly.scalajs.react.vdom.html_<^.<
+import japgolly.scalajs.react.ReactEventFromInput
+import scala.scalajs.js
+import scala.scalajs.concurrent.JSExecutionContext.Implicits.queue
 
 final class MasterView(implicit
     pageHeader: PageHeader,
@@ -56,6 +59,7 @@ final class MasterView(implicit
   protected case class State(
       teams: Seq[Team] = Seq(),
       quizState: QuizState = QuizState.nullInstance,
+      availableQuizzes: Seq[String] = Seq(),
   )
 
   protected class Backend($ : BackendScope[Props, State]) extends BackendBase($) {
@@ -66,6 +70,7 @@ final class MasterView(implicit
       <.div(
         ^.className := "master-view",
         masterBanner(),
+        quizSelector(state.availableQuizzes, state.quizState.currentQuizName),
         quizNavigationButtons(state.quizState),
         state.quizState.maybeQuestion match {
           case None => roundComponent(state.quizState.round, showMasterData = true)(state.quizState)
@@ -90,30 +95,93 @@ final class MasterView(implicit
       )
     }
 
+    private def quizSelector(availableQuizzes: Seq[String], currentQuizName: String): VdomTag = {
+      // Load available quizzes on first render
+      if (availableQuizzes.isEmpty) {
+        Callback.future(
+          teamsAndQuizStateStore.listAvailableQuizzes().map { quizzes =>
+            $.modState(_.copy(availableQuizzes = quizzes))
+          }
+        ).runNow()
+      }
+
+      <.div(
+        ^.className := "quiz-selector",
+        ^.style := js.Dictionary(
+          "margin" -> "10px 0",
+          "padding" -> "10px",
+          "backgroundColor" -> "#f5f5f5",
+          "borderRadius" -> "4px"
+        ),
+        <.label(
+          ^.style := js.Dictionary(
+            "marginRight" -> "10px",
+            "fontWeight" -> "bold"
+          ),
+          "Select Quiz: ",
+        ),
+        <.select(
+          ^.value := (if (currentQuizName.isEmpty) "default" else currentQuizName),
+          ^.onChange ==> { (e: ReactEventFromInput) =>
+            val selectedQuiz = e.target.value
+            val quizName = if (selectedQuiz == "default") "" else selectedQuiz
+            LogExceptionsCallback(teamsAndQuizStateStore.switchQuiz(quizName)).void
+          },
+          ^.style := js.Dictionary(
+            "padding" -> "5px",
+            "fontSize" -> "14px"
+          ),
+          <.option(^.value := "default", "Default Quiz"),
+          availableQuizzes.map { quizName =>
+            <.option(^.key := quizName, ^.value := quizName, quizName)
+          }.toVdomArray,
+        ),
+      )
+    }
+
     private def quizNavigationButtons(quizState: QuizState): VdomTag = {
       <.div(
         ^.className := "quiz-navigation-buttons",
-        <<.ifThen(!quizState.quizIsBeingSetUp) {
-          <.span(
+        <.div(
+          ^.className := "game-control-buttons",
+          Bootstrap.Button(Variant.success, Size.lg)(
+            ^.onClick --> LogExceptionsCallback(teamsAndQuizStateStore.startNewGame()).void,
+            Bootstrap.Glyphicon("play"),
+            " Start New Game",
+          ),
+          " ",
+          <<.ifThen(!quizState.quizHasEnded) {
+            Bootstrap.Button(Variant.danger, Size.lg)(
+              ^.onClick --> LogExceptionsCallback(teamsAndQuizStateStore.endGame()).void,
+              Bootstrap.Glyphicon("stop"),
+              " End Game",
+            )
+          },
+        ),
+        <.div(
+          ^.className := "navigation-buttons",
+          <<.ifThen(!quizState.quizIsBeingSetUp) {
+            <.span(
+              Bootstrap.Button(Variant.primary, Size.lg)(
+                ^.onClick --> LogExceptionsCallback(teamsAndQuizStateStore.goToPreviousStep()).void,
+                Bootstrap.Glyphicon("arrow-left"),
+                " Previous (",
+                <.kbd(Bootstrap.FontAwesomeIcon("caret-left")),
+                ")",
+              ),
+              " ",
+            )
+          },
+          <<.ifThen(!quizState.quizHasEnded) {
             Bootstrap.Button(Variant.primary, Size.lg)(
-              ^.onClick --> LogExceptionsCallback(teamsAndQuizStateStore.goToPreviousStep()).void,
-              Bootstrap.Glyphicon("arrow-left"),
-              " Previous (",
-              <.kbd(Bootstrap.FontAwesomeIcon("caret-left")),
+              ^.onClick --> LogExceptionsCallback(teamsAndQuizStateStore.goToNextStep()).void,
+              Bootstrap.Glyphicon("arrow-right"),
+              " Next (",
+              <.kbd(Bootstrap.FontAwesomeIcon("caret-right")),
               ")",
-            ),
-            " ",
-          )
-        },
-        <<.ifThen(!quizState.quizHasEnded) {
-          Bootstrap.Button(Variant.primary, Size.lg)(
-            ^.onClick --> LogExceptionsCallback(teamsAndQuizStateStore.goToNextStep()).void,
-            Bootstrap.Glyphicon("arrow-right"),
-            " Next (",
-            <.kbd(Bootstrap.FontAwesomeIcon("caret-right")),
-            ")",
-          )
-        },
+            )
+          },
+        ),
       )
     }
 

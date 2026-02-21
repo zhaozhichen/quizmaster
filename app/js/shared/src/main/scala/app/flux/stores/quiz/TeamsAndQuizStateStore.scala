@@ -131,6 +131,18 @@ final class TeamsAndQuizStateStore(implicit
   def setSubmissionCorrectness(submissionId: Long, isCorrectAnswer: Boolean): Future[Unit] = {
     scalaJsApiClient.doTeamOrQuizStateUpdate(SetSubmissionCorrectness(submissionId, isCorrectAnswer))
   }
+  def startNewGame(): Future[Unit] = {
+    scalaJsApiClient.doTeamOrQuizStateUpdate(StartNewGame())
+  }
+  def endGame(): Future[Unit] = {
+    scalaJsApiClient.doTeamOrQuizStateUpdate(EndGame())
+  }
+  def listAvailableQuizzes(): Future[Seq[String]] = {
+    scalaJsApiClient.listAvailableQuizzes()
+  }
+  def switchQuiz(quizName: String): Future[Unit] = {
+    scalaJsApiClient.switchQuiz(quizName)
+  }
 }
 
 object TeamsAndQuizStateStore {

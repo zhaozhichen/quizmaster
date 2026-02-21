@@ -40,6 +40,8 @@ case class QuizState(
     submissions: Seq[Submission] = Seq(),
     imageIsEnlarged: Boolean = false,
     generalQuizSettings: GeneralQuizSettings = GeneralQuizSettings.nullInstance,
+    /** Name of the current quiz configuration file (without .yml extension). Empty string means default quiz. */
+    currentQuizName: String = "",
     override val lastUpdateTime: LastUpdateTime = LastUpdateTime.neverUpdated,
 ) extends UpdatableEntity {
 
