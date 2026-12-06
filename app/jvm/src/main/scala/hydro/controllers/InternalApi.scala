@@ -58,15 +58,16 @@ final class InternalApi @Inject() (implicit
     Ok(bytes)
   }
 
-  def scalaJsApiWebsocket = WebSocket.acceptOrResult[Array[Byte], Array[Byte]] { request =>
-    if (!SessionAuthorization.allowed(request, admin = true)) Future.successful(Left(Unauthorized("Authentication required")))
-    else Future.successful(Right({
-    Flow[Array[Byte]].map { requestBytes =>
-      val request = Unpickle[ScalaJsApiRequest].fromBytes(ByteBuffer.wrap(requestBytes))
-
-      doScalaJsApiCall(request.path, request.args, admin = true)
-    }
-    }))
+  def scalaJsApiWebsocket = WebSocket.acceptOrResult[Array[Byte], Array[Byte]] { connectionRequest =>
+    if (!SessionAuthorization.allowed(connectionRequest, admin = true)) Future.successful(Left(Unauthorized("Authentication required")))
+    else Future.successful(Right {
+      Flow[Array[Byte]]
+        .via(SessionStreams.everyMessage[Array[Byte]](() => SessionAuthorization.allowed(connectionRequest, admin = true))(components.executionContext))
+        .map { requestBytes =>
+          val rpcRequest = Unpickle[ScalaJsApiRequest].fromBytes(ByteBuffer.wrap(requestBytes))
+          doScalaJsApiCall(rpcRequest.path, rpcRequest.args, admin = true)
+        }
+    })
   }
 
   def hydroPushSocketWebsocket(updateToken: UpdateToken) = WebSocket.acceptOrResult[Array[Byte], Array[Byte]] {
@@ -110,7 +111,8 @@ final class InternalApi @Inject() (implicit
                 packetToBytes,
               )
           )
-      Flow.fromSinkAndSource(in, out)
+      val sessionExpiry = SessionStreams.expiryMonitor(() => SessionAuthorization.allowed(request))(components.executionContext)
+      Flow.fromSinkAndSourceCoupled(in, out.merge(sessionExpiry))
       }))
   }
 

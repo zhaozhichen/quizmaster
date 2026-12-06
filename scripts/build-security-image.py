@@ -19,7 +19,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ["hydro/controllers/SessionAuthorization.scala", "hydro/controllers/SessionFilter.scala",
            "hydro/controllers/InternalApi.scala", "app/controllers/helpers/ScalaJsApiCallerImpl.scala",
-           "app/common/QuizAssets.scala", "app/controllers/Application.scala"]
+           "app/common/QuizAssets.scala", "app/controllers/Application.scala", "hydro/controllers/SessionStreams.scala",
+           "hydro/models/access/EntitySnapshotStore.scala", "hydro/models/access/JvmEntityAccessBase.scala"]
 COMPILER_SHA = "b3d41a2887c114821878d45c1cb43cf7576c6854c7a303ef3d7be866dc44de34"
 
 
@@ -51,11 +52,15 @@ def main():
         run("java", "-Dscala.usejavacp=true", "-cp", str(temp / "compiler.jar") + ":" + cp,
             "scala.tools.nsc.Main", "-classpath", cp, "-d", str(classes),
             *(str(ROOT / "app/jvm/src/main/scala" / source) for source in SOURCES),
-            str(ROOT / "scripts/tests/QuizAssetsSecurityTest.scala"))
+            str(ROOT / "scripts/tests/QuizAssetsSecurityTest.scala"),
+            str(ROOT / "scripts/tests/SessionStreamsSecurityTest.scala"),
+            str(ROOT / "scripts/tests/EntitySnapshotSecurityTest.scala"))
         run("java", "-cp", str(classes) + ":" + cp, "QuizAssetsSecurityTest")
+        run("java", "-cp", str(classes) + ":" + cp, "SessionStreamsSecurityTest")
+        run("java", "-cp", str(classes) + ":" + cp, "EntitySnapshotSecurityTest")
         original = temp / "lib/server.server-1.0-sans-externalized.jar"
         patched = temp / "server.server-1.0-sans-externalized.jar"
-        replacements = {str(p.relative_to(classes)): p.read_bytes() for p in classes.rglob("*.class") if not p.name.startswith("QuizAssetsSecurityTest")}
+        replacements = {str(p.relative_to(classes)): p.read_bytes() for p in classes.rglob("*.class") if not p.name.startswith(("QuizAssetsSecurityTest", "SessionStreamsSecurityTest", "EntitySnapshotSecurityTest"))}
         with zipfile.ZipFile(original) as src, zipfile.ZipFile(patched, "w", compression=zipfile.ZIP_DEFLATED) as dst:
             for item in src.infolist():
                 if item.filename not in replacements:

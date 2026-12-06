@@ -1,6 +1,8 @@
 package hydro.models.access
 
 import java.time.Duration
+import java.nio.file.Paths
+import app.models.modification.EntityTypes
 import java.util.concurrent.Executors
 
 import app.api.ScalaJsApi.HydroPushSocketPacket.EntityModificationsWithToken
@@ -22,10 +24,21 @@ import scala.concurrent.Future
 
 abstract class JvmEntityAccessBase(implicit clock: Clock) extends EntityAccess {
 
+  private lazy val snapshotStore = new EntitySnapshotStore(Paths.get(sys.env.getOrElse(
+    "QUIZMASTER_STATE_PATH", throw new IllegalStateException("QUIZMASTER_STATE_PATH is required"))))
+  private lazy val savedEntities = {
+    val entities = snapshotStore.load()
+    snapshotStore.save(entities)
+    println(s"Loaded ${entities.size} persistent quiz entities")
+    entities
+  }
+
   // lazy val because dropAndCreateTables() can be called before first fetch
   private lazy val inMemoryEntityDatabase: InMemoryEntityDatabase = new InMemoryEntityDatabase(
     entitiesFetcher = new InMemoryEntityDatabase.EntitiesFetcher {
-      override def fetch[E <: Entity](entityType: EntityType[E]): Seq[E] = Seq()
+      override def fetch[E <: Entity](entityType: EntityType[E]): Seq[E] = savedEntities.collect {
+        case add @ EntityModification.Add(entity) if add.entityType == entityType => entity.asInstanceOf[E]
+      }
     },
     sortings = sortings,
   )
@@ -51,7 +64,7 @@ abstract class JvmEntityAccessBase(implicit clock: Clock) extends EntityAccess {
   }
 
   def persistEntityModifications(modifications: Seq[EntityModification])(implicit user: User): Unit = {
-    Await.ready(persistEntityModificationsAsync(modifications), scala.concurrent.duration.Duration.Inf)
+    Await.result(persistEntityModificationsAsync(modifications), scala.concurrent.duration.Duration.Inf)
   }
 
   def persistEntityModificationsAsync(
@@ -124,6 +137,12 @@ abstract class JvmEntityAccessBase(implicit clock: Clock) extends EntityAccess {
           }
         }
 
+        val snapshot = EntityTypes.all.flatMap { entityType =>
+          def forType[E <: Entity](entityType: EntityType[E]): Seq[EntityModification] =
+            newQuerySync[E]()(entityType).data().map(entity => EntityModification.Add(entity)(entityType))
+          forType(entityType)
+        }
+        snapshotStore.save(snapshot)
         modificationBundler.forceTrigger()
       }
 
