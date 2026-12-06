@@ -30,6 +30,12 @@ COPY --from=builder /src/dist/server-1.0 /app
 
 WORKDIR /app
 
+RUN (groupadd -g 1000 appgroup || true) && \
+    useradd -u 10015 -g 1000 -m appuser && \
+    chown -R 10015:1000 /app
+ENV HOME=/tmp
+USER 10015:1000
+
 EXPOSE 9000
 
 CMD ["bin/server"]
