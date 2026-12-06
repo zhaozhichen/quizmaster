@@ -20,12 +20,13 @@ import scala.collection.immutable.Seq
 final class ScalaJsApiCallerImpl @Inject() (implicit scalaJsApiServerFactory: ScalaJsApiServerFactory)
     extends ScalaJsApiCaller {
 
-  override def apply(path: String, argsMap: Map[String, ByteBuffer]): ByteBuffer = {
+  override def apply(path: String, argsMap: Map[String, ByteBuffer], admin: Boolean): ByteBuffer = {
     val scalaJsApiServer = scalaJsApiServerFactory.create()
 
     path match {
       case "getInitialData" =>
-        Pickle.intoBytes(scalaJsApiServer.getInitialData())
+        val initial = scalaJsApiServer.getInitialData()
+        Pickle.intoBytes(initial.copy(quizConfig = initial.quizConfig.copy(masterSecret = if (admin) "*" else "")))
       case "getAllEntities" =>
         val types = Unpickle[Seq[EntityType.any]].fromBytes(argsMap("types"))
         Pickle.intoBytes(scalaJsApiServer.getAllEntities(types))

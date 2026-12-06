@@ -76,23 +76,19 @@ final class QuizAssets @Inject() (implicit
     }
   }
 
-  private def fullPathOrValidationErrorFromRelativePath(relativePath: String): Try[Path] = {
-    val existingPaths =
-      for {
-        assetFolder <- Seq("assets", "images", "audio", "video")
-        fullPath <- Some(configPath.resolve(assetFolder).resolve(relativePath))
-        if Files.exists(fullPath)
-      } yield fullPath
-
-    existingPaths match {
-      case Seq() =>
-        Failure(
-          new RuntimeException(s"Could not find path ${configPath.resolve("assets").resolve(relativePath)}")
-        )
-      case Seq(p) => Success(p)
-      case _ =>
-        Failure(new RuntimeException(s"Found multiple paths with the same resource: $existingPaths"))
-    }
+  private def fullPathOrValidationErrorFromRelativePath(relativePath: String): Try[Path] = Try {
+    val relative = Paths.get(relativePath)
+    require(!relative.isAbsolute && !relative.normalize.startsWith(".."), "Invalid asset path")
+    val configRoot = configPath.toRealPath()
+    val existingPaths = for {
+      assetFolder <- Seq("assets", "images", "audio", "video")
+      root <- Try(configRoot.resolve(assetFolder).toRealPath()).toOption
+      if root.startsWith(configRoot)
+      candidate <- Try(root.resolve(relative).toRealPath()).toOption
+      if candidate.startsWith(root) && Files.isRegularFile(candidate)
+    } yield candidate
+    require(existingPaths.size == 1, "Asset not found")
+    existingPaths.head
   }
 
   private def fullPathOrValidationErrorFromUrl(url: String): Try[Path] = {
@@ -105,27 +101,11 @@ final class QuizAssets @Inject() (implicit
     val filePath = configPath.resolve("assets_cache").resolve(filename)
 
     Try {
-      if (!Files.exists(configPath.resolve("assets_cache"))) {
-        Files.createDirectory(configPath.resolve("assets_cache"))
-      }
-      if (!Files.exists(filePath)) {
-        Files.write(filePath, makeHttpGet(url))
-      }
-      filePath
-    }
-  }
-
-  private def makeHttpGet(url: String): Array[Byte] = {
-    var inputStream: InputStream = null
-    try {
-      val urlConnection = new URL(url).openConnection()
-      urlConnection.setRequestProperty("User-Agent", "Quizmaster")
-      inputStream = urlConnection.getInputStream()
-      ByteStreams.toByteArray(inputStream)
-    } finally {
-      if (inputStream != null) {
-        inputStream.close()
-      }
+      val root = configPath.toRealPath()
+      val cache = root.resolve("assets_cache").toRealPath()
+      val file = filePath.toRealPath()
+      require(cache.startsWith(root) && file.startsWith(cache) && Files.isRegularFile(file), "Asset not cached")
+      file
     }
   }
 }

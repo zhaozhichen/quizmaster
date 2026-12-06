@@ -30,7 +30,7 @@ import play.api.i18n.MessagesApi
 import play.api.mvc._
 
 import scala.concurrent.duration._
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{ExecutionContext, Future}
 
 final class InternalApi @Inject() (implicit
     override val messagesApi: MessagesApi,
@@ -49,25 +49,30 @@ final class InternalApi @Inject() (implicit
     val requestBuffer: ByteBuffer = request.body.asBytes(parse.UNLIMITED).get.asByteBuffer
     val argsMap = Unpickle[Map[String, ByteBuffer]].fromBytes(requestBuffer)
 
-    val bytes = doScalaJsApiCall(path, argsMap)
+    val bytes = doScalaJsApiCall(path, argsMap, SessionAuthorization.allowed(request, admin = true))
     Ok(bytes)
   }
 
   def scalaJsApiGet(path: String) = Action(parse.raw) { implicit request =>
-    val bytes = doScalaJsApiCall(path, argsMap = Map())
+    val bytes = doScalaJsApiCall(path, argsMap = Map(), admin = SessionAuthorization.allowed(request, admin = true))
     Ok(bytes)
   }
 
-  def scalaJsApiWebsocket = WebSocket.accept[Array[Byte], Array[Byte]] { request =>
+  def scalaJsApiWebsocket = WebSocket.acceptOrResult[Array[Byte], Array[Byte]] { request =>
+    if (!SessionAuthorization.allowed(request, admin = true)) Future.successful(Left(Unauthorized("Authentication required")))
+    else Future.successful(Right({
     Flow[Array[Byte]].map { requestBytes =>
       val request = Unpickle[ScalaJsApiRequest].fromBytes(ByteBuffer.wrap(requestBytes))
 
-      doScalaJsApiCall(request.path, request.args)
+      doScalaJsApiCall(request.path, request.args, admin = true)
     }
+    }))
   }
 
-  def hydroPushSocketWebsocket(updateToken: UpdateToken) = WebSocket.accept[Array[Byte], Array[Byte]] {
+  def hydroPushSocketWebsocket(updateToken: UpdateToken) = WebSocket.acceptOrResult[Array[Byte], Array[Byte]] {
     request =>
+      if (!SessionAuthorization.allowed(request)) Future.successful(Left(Unauthorized("Authentication required")))
+      else Future.successful(Right({
       def packetToBytes(packet: HydroPushSocketPacket): Array[Byte] = {
         val responseBuffer = Pickle.intoBytes(packet)
         val data: Array[Byte] = Array.ofDim[Byte](responseBuffer.remaining())
@@ -106,12 +111,13 @@ final class InternalApi @Inject() (implicit
               )
           )
       Flow.fromSinkAndSource(in, out)
+      }))
   }
 
   // Note: This action manually implements what autowire normally does automatically. Unfortunately, autowire
   // doesn't seem to work for some reason.
-  private def doScalaJsApiCall(path: String, argsMap: Map[String, ByteBuffer]): Array[Byte] = {
-    val responseBuffer = scalaJsApiCaller(path, argsMap)
+  private def doScalaJsApiCall(path: String, argsMap: Map[String, ByteBuffer], admin: Boolean = false): Array[Byte] = {
+    val responseBuffer = scalaJsApiCaller(path, argsMap, admin)
 
     val data: Array[Byte] = Array.ofDim[Byte](responseBuffer.remaining())
     responseBuffer.get(data)
@@ -120,7 +126,7 @@ final class InternalApi @Inject() (implicit
 }
 object InternalApi {
   trait ScalaJsApiCaller {
-    def apply(path: String, argsMap: Map[String, ByteBuffer]): ByteBuffer
+    def apply(path: String, argsMap: Map[String, ByteBuffer], admin: Boolean): ByteBuffer
   }
 
   @Singleton

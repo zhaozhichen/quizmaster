@@ -122,7 +122,7 @@ final class Application @Inject() (implicit
   }
 
   def roundsInfo(secret: String) = Action { implicit request =>
-    require(secret == quizConfig.masterSecret)
+    require(hydro.controllers.SessionAuthorization.allowed(request, admin = true))
 
     val simplifiedView =
       !quizConfig.rounds.flatMap(_.questions).exists(_.onlyFirstGainsPoints) &&
