@@ -113,6 +113,54 @@
       "version": "2.7",
       "sha256": "2e194eba45a67dee19a4e272f4a04b18de8054e9f598b094382f6dae0b0e4b5e",
       "url": "https://repo.maven.apache.org/maven2/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar"
+    },
+    "com.typesafe.akka.akka-http-core_2.12-10.1.15.jar": {
+      "name": "com.typesafe.akka:akka-http-core_2.12",
+      "version": "10.5.3",
+      "sha256": "a0608f9334b6ee650cf8f246417ca3e18fae3b1e720570a73bb1c97b9a83c090",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-http-core_2.12/10.5.3/akka-http-core_2.12-10.5.3.jar"
+    },
+    "com.typesafe.akka.akka-parsing_2.12-10.1.15.jar": {
+      "name": "com.typesafe.akka:akka-parsing_2.12",
+      "version": "10.5.3",
+      "sha256": "10ecc7780bfae3cad3cfa44523f6a79116a8dd97cf9aabd0ffa63111f744e4fc",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-parsing_2.12/10.5.3/akka-parsing_2.12-10.5.3.jar"
+    },
+    "com.typesafe.akka.akka-actor-typed_2.12-2.6.21.jar": {
+      "name": "com.typesafe.akka:akka-actor-typed_2.12",
+      "version": "2.7.0",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-actor-typed_2.12/2.7.0/akka-actor-typed_2.12-2.7.0.jar",
+      "sha256": "9cf4dbe400aa06188fa04d8193a69205f7f91b05780443de56b827090bb5e3b6"
+    },
+    "com.typesafe.akka.akka-actor_2.12-2.6.21.jar": {
+      "name": "com.typesafe.akka:akka-actor_2.12",
+      "version": "2.7.0",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-actor_2.12/2.7.0/akka-actor_2.12-2.7.0.jar",
+      "sha256": "05d0b2693b5900a7f412b32550e01fd2b527ad49104aa3620c0178b5e53a2cc5"
+    },
+    "com.typesafe.akka.akka-protobuf-v3_2.12-2.6.21.jar": {
+      "name": "com.typesafe.akka:akka-protobuf-v3_2.12",
+      "version": "2.7.0",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-protobuf-v3_2.12/2.7.0/akka-protobuf-v3_2.12-2.7.0.jar",
+      "sha256": "146af3c41bf35a5fb43b65759d7551146185137782767b6ed12585832f19b8e9"
+    },
+    "com.typesafe.akka.akka-serialization-jackson_2.12-2.6.21.jar": {
+      "name": "com.typesafe.akka:akka-serialization-jackson_2.12",
+      "version": "2.7.0",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-serialization-jackson_2.12/2.7.0/akka-serialization-jackson_2.12-2.7.0.jar",
+      "sha256": "92392211536aafefc1fd6a19bb5653702f734099cf2db7ccd1792659ba41a4da"
+    },
+    "com.typesafe.akka.akka-slf4j_2.12-2.6.21.jar": {
+      "name": "com.typesafe.akka:akka-slf4j_2.12",
+      "version": "2.7.0",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-slf4j_2.12/2.7.0/akka-slf4j_2.12-2.7.0.jar",
+      "sha256": "dba48d38c39e4e728bd6eb4b0dca0ba0e9942f450427ff870a534eb6acc11e5d"
+    },
+    "com.typesafe.akka.akka-stream_2.12-2.6.21.jar": {
+      "name": "com.typesafe.akka:akka-stream_2.12",
+      "version": "2.7.0",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/akka/akka-stream_2.12/2.7.0/akka-stream_2.12-2.7.0.jar",
+      "sha256": "d201a602fa542eba087e8820dc0c6c1888515b5e36a48a4821a462e303b571da"
     }
   },
   "remove": [
