@@ -6,7 +6,8 @@ import app.models.quiz.config.ValidatingYamlParser.ParsableValue.MapParsableValu
 import app.models.quiz.config.ValidatingYamlParser.ParsableValue.MapParsableValue.MaybeRequiredMapValue.Required
 import app.models.quiz.config.ValidatingYamlParser.ParsableValue.MapParsableValue.StringMap
 import app.models.quiz.config.ValidatingYamlParser.ParseResult.ValidationError
-import org.yaml.snakeyaml.Yaml
+import org.yaml.snakeyaml.{Yaml, LoaderOptions}
+import org.yaml.snakeyaml.constructor.SafeConstructor
 
 import scala.collection.immutable.Seq
 import scala.collection.JavaConverters._
@@ -16,7 +17,12 @@ import scala.reflect.ClassTag
 object ValidatingYamlParser {
 
   def parse[V](fileContent: String, parsableValue: ParsableValue[V]): V = {
-    val result = parsableValue.parse(new Yaml().load(fileContent))
+    val options = new LoaderOptions()
+    options.setMaxAliasesForCollections(20)
+    options.setNestingDepthLimit(50)
+    options.setCodePointLimit(3 * 1024 * 1024)
+    options.setAllowDuplicateKeys(false)
+    val result = parsableValue.parse(new Yaml(new SafeConstructor(options)).load[Any](fileContent))
 
     require(
       result.validationErrors.isEmpty,

@@ -5,7 +5,10 @@ import akka.stream.Materializer
 import play.api.mvc._
 import scala.concurrent.{ExecutionContext, Future, blocking}
 
-class SessionFilter @Inject() (implicit val mat: Materializer, ec: ExecutionContext) extends Filter {
+class SessionFilter @Inject() (implicit val mat: Materializer, ec: ExecutionContext, configuration: play.api.Configuration) extends Filter {
+  require(!configuration.get[Boolean]("play.server.akka.http2.enabled") &&
+    !configuration.get[Boolean]("akka.http.server.preview.enable-http2"),
+    "HTTP/2 must remain disabled until the Akka HTTP implementation is upgraded")
   private val readRpc = Set("getInitialData", "getAllEntities", "executeDataQuery", "executeCountQuery")
   def apply(next: RequestHeader => Future[Result])(request: RequestHeader): Future[Result] = {
     if (request.path.startsWith("/import/")) return Future.successful(Results.Forbidden("Remote import is disabled"))

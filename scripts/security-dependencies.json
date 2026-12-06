@@ -1,0 +1,130 @@
+{
+  "replacements": {
+    "ch.qos.logback.logback-classic-1.2.12.jar": {
+      "name": "ch.qos.logback:logback-classic",
+      "version": "1.5.38",
+      "sha256": "afb439c61fa287c9e1925523b13baab03617e724406a389d48b61c2c3e46b700",
+      "url": "https://repo.maven.apache.org/maven2/ch/qos/logback/logback-classic/1.5.38/logback-classic-1.5.38.jar"
+    },
+    "ch.qos.logback.logback-core-1.2.12.jar": {
+      "name": "ch.qos.logback:logback-core",
+      "version": "1.5.38",
+      "sha256": "a855a0fc97b1d06f4efb1c3bba5ebd0eb508d8b58e68e89e4bbc23a85135c883",
+      "url": "https://repo.maven.apache.org/maven2/ch/qos/logback/logback-core/1.5.38/logback-core-1.5.38.jar"
+    },
+    "com.fasterxml.jackson.core.jackson-annotations-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.core:jackson-annotations",
+      "version": "2.18.11",
+      "sha256": "9eab0d36da981645392427eedcb087e13be542488e37f935723dc0be50d18a53",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.18.11/jackson-annotations-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.core.jackson-core-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.core:jackson-core",
+      "version": "2.18.11",
+      "sha256": "825fa72dfb9e2f8a642322f1390dbac22c30d15ebd6dc6b3772158821ee124eb",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.18.11/jackson-core-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.core.jackson-databind-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.core:jackson-databind",
+      "version": "2.18.11",
+      "sha256": "075ad94a76c3edf83e1972dc26f476361eb6b9d0e260d93fc11105509bc79cab",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.18.11/jackson-databind-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.dataformat.jackson-dataformat-cbor-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.dataformat:jackson-dataformat-cbor",
+      "version": "2.18.11",
+      "sha256": "947f469eeb66cb26b2fbbd91f5c388bfa35bc5b795f656ec1ff10c90feb0a743",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/dataformat/jackson-dataformat-cbor/2.18.11/jackson-dataformat-cbor-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.datatype.jackson-datatype-jdk8-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.datatype:jackson-datatype-jdk8",
+      "version": "2.18.11",
+      "sha256": "efb0704bc8c9ff1eab7f1f8d0aabe3365d601b875b6dfc2a89ff750f9e0a8d2f",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.18.11/jackson-datatype-jdk8-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.datatype.jackson-datatype-jsr310-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+      "version": "2.18.11",
+      "sha256": "b2bab3e2c34f7b0b7f83bdb4de4c869c884466f756d76ed661ab3d2d9f35d1d3",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.18.11/jackson-datatype-jsr310-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.module.jackson-module-parameter-names-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.module:jackson-module-parameter-names",
+      "version": "2.18.11",
+      "sha256": "98175757cb61856bed6e880bd272c455ee296f8f15bfa0e691422c416557fe42",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/module/jackson-module-parameter-names/2.18.11/jackson-module-parameter-names-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.module.jackson-module-paranamer-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.module:jackson-module-paranamer",
+      "version": "2.18.11",
+      "sha256": "81f2bc37b014c6edef117d46cd24a37ff8ece3ae561b0f1477cde1d5157bd190",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/module/jackson-module-paranamer/2.18.11/jackson-module-paranamer-2.18.11.jar"
+    },
+    "com.fasterxml.jackson.module.jackson-module-scala_2.12-2.11.4.jar": {
+      "name": "com.fasterxml.jackson.module:jackson-module-scala_2.12",
+      "version": "2.18.11",
+      "sha256": "b8a64876fbaaee120eb56c6f13fcea39097d2f529e4ac6f0e94ca64b4dd396e7",
+      "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/module/jackson-module-scala_2.12/2.18.11/jackson-module-scala_2.12-2.18.11.jar"
+    },
+    "com.google.guava.guava-30.1.1-jre.jar": {
+      "name": "com.google.guava:guava",
+      "version": "33.8.0-jre",
+      "sha256": "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161",
+      "url": "https://repo.maven.apache.org/maven2/com/google/guava/guava/33.8.0-jre/guava-33.8.0-jre.jar"
+    },
+    "org.lz4.lz4-java-1.8.0.jar": {
+      "name": "at.yawk.lz4:lz4-java",
+      "version": "1.15.0",
+      "sha256": "4f0a8d784f069573b983cb96309d1edf1ecb23e48ff2b39a684c37621407ab19",
+      "url": "https://repo.maven.apache.org/maven2/at/yawk/lz4/lz4-java/1.15.0/lz4-java-1.15.0.jar"
+    },
+    "org.scala-lang.scala-library-2.12.2.jar": {
+      "name": "org.scala-lang:scala-library",
+      "version": "2.12.21",
+      "sha256": "e2f4040c95cc4dd1cfeaae38bdde596e4b36933632451efa7d8564c6a359510c",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-library/2.12.21/scala-library-2.12.21.jar"
+    },
+    "org.scala-lang.scala-reflect-2.12.2.jar": {
+      "name": "org.scala-lang:scala-reflect",
+      "version": "2.12.21",
+      "sha256": "8b91a08ba69a0564689793e732f06768d0914ec9e90fa8c3d1b55c5bf4600c14",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-reflect/2.12.21/scala-reflect-2.12.21.jar"
+    },
+    "org.slf4j.jcl-over-slf4j-1.7.36.jar": {
+      "name": "org.slf4j:jcl-over-slf4j",
+      "version": "2.0.20",
+      "sha256": "32f95628a4baa60ea8a5b052c8cb6e51d07b0fee3e6092414070874f69daf710",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/jcl-over-slf4j/2.0.20/jcl-over-slf4j-2.0.20.jar"
+    },
+    "org.slf4j.jul-to-slf4j-1.7.36.jar": {
+      "name": "org.slf4j:jul-to-slf4j",
+      "version": "2.0.20",
+      "sha256": "062249d0677a0e08039120a2292a8db064c69d04282bf562af2e54c53ff06976",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar"
+    },
+    "org.slf4j.slf4j-api-1.7.36.jar": {
+      "name": "org.slf4j:slf4j-api",
+      "version": "2.0.20",
+      "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar"
+    },
+    "org.yaml.snakeyaml-1.14.jar": {
+      "name": "org.yaml:snakeyaml",
+      "version": "2.7",
+      "sha256": "2e194eba45a67dee19a4e272f4a04b18de8054e9f598b094382f6dae0b0e4b5e",
+      "url": "https://repo.maven.apache.org/maven2/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar"
+    }
+  },
+  "remove": [
+    "com.h2database.h2-1.4.195.jar",
+    "junit.junit-4.10.jar",
+    "mysql.mysql-connector-java-5.1.36.jar",
+    "org.xerial.sqlite-jdbc-3.8.11.2.jar",
+    "commons-lang.commons-lang-2.6.jar"
+  ],
+  "compiler": {
+    "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-compiler/2.12.21/scala-compiler-2.12.21.jar",
+    "sha256": "fb1bb6b0d7e8e922f03b5294ef0af23b9d2bd1cde6819ecb820c57210db4548e"
+  },
+  "runtime_image": "eclipse-temurin@sha256:da2beedfcb6fddc2bddb6b34acdcda398ecd462171a7129e39dd6377a6668c61"
+}

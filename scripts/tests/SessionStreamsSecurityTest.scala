@@ -2,7 +2,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import akka.actor.ActorSystem
 import akka.stream.{ActorMaterializer, OverflowStrategy}
 import akka.stream.scaladsl.{Keep, Sink, Source}
-import hydro.controllers.SessionStreams
+import hydro.controllers.{SessionStreams, SessionFilter}
 import scala.concurrent.Await
 import scala.concurrent.duration._
 import scala.util.Try
@@ -14,6 +14,12 @@ object SessionStreamsSecurityTest {
     implicit val ec = system.dispatcher
     val active = new AtomicBoolean(true)
     try {
+      def config(http2: Boolean) = play.api.Configuration(
+        "play.server.akka.http2.enabled" -> http2,
+        "akka.http.server.preview.enable-http2" -> false)
+      assert(Try(new SessionFilter()(materializer, ec, config(false))).isSuccess)
+      assert(Try(new SessionFilter()(materializer, ec, config(true))).isFailure,
+        "unpatched HTTP/2 was allowed to start")
       val (input, output) = Source.queue[Int](1, OverflowStrategy.backpressure)
         .via(SessionStreams.everyMessage[Int](() => active.get()))
         .toMat(Sink.queue[Int]())(Keep.both).run()
